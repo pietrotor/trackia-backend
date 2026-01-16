@@ -28,8 +28,8 @@ async function bootstrap() {
   );
 
   const config = new DocumentBuilder()
-    .setTitle('Domu backend')
-    .setDescription('Domu backend endpoints')
+    .setTitle('Trackio Backend')
+    .setDescription('Trackio Backend API - Multi-tenant base project')
     .setVersion('1.0')
     .addBearerAuth()
     .build();
@@ -40,7 +40,7 @@ async function bootstrap() {
     swaggerOptions: {
       persistAuthorization: true,
     },
-    customSiteTitle: 'Domu API Docs',
+    customSiteTitle: 'Trackio API Docs',
     customCss: '.swagger-ui .topbar { display: none }',
   });
 

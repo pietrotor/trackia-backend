@@ -9,20 +9,9 @@ import { SeedUsersUseCase } from '@application/user/use-cases/seed-users.use-cas
 // Modules
 import { UsersModule } from '../users/users.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
-import { PropertiesModule } from '../properties/properties.module';
-import { TenantsModule } from '../tenants/tenants.module';
-import { UnitsModule } from '../units/units.module';
-import { S3Module } from '@infrastructure/storage/s3/s3.module';
 
 @Module({
-  imports: [
-    UsersModule,
-    OrganizationsModule,
-    PropertiesModule,
-    TenantsModule,
-    UnitsModule,
-    S3Module,
-  ],
+  imports: [UsersModule, OrganizationsModule],
   controllers: [SeedController],
   providers: [SeedUsersUseCase],
 })

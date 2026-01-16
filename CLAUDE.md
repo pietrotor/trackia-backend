@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-NestJS-based REST API with PostgreSQL database using Drizzle ORM. The project includes JWT authentication with role-based access control (RBAC) and database seeding capabilities.
+NestJS-based REST API with PostgreSQL database using Drizzle ORM. The project includes JWT authentication with role-based access control (RBAC), multi-tenant support, and database seeding capabilities.
 
 ## Development Commands
 
@@ -28,10 +28,10 @@ npm run db:migrate
 **Development:**
 ```bash
 # Start development server with hot reload
-yarn start:dev
+yarn dev
 
 # Run database seed (populates initial data)
-# Access: http://localhost:3000/api/seed
+# Access: http://localhost:3000/api/v1/seed
 ```
 
 **Build & Production:**
@@ -64,10 +64,10 @@ The project is organized into 4 main layers:
 
 1. **Domain Layer** (`src/domain/`): Core business logic, entities, and repository interfaces
 2. **Application Layer** (`src/application/`): Use cases and DTOs
-3. **Infrastructure Layer** (`src/infrastructure/`): Database, auth services, and repository implementations
+3. **Infrastructure Layer** (`src/infrastructure/`): Database, auth services, storage, and repository implementations
 4. **Interface Layer** (`src/interface/`): HTTP controllers, guards, and decorators
 
-**Dependency Rule:** Domain ← Application ← Interface, with Infrastructure implementing Domain contracts.
+**Dependency Rule:** Domain <- Application <- Interface, with Infrastructure implementing Domain contracts.
 
 ### Domain Layer (`src/domain/`)
 
@@ -90,12 +90,14 @@ Implements technical details and external dependencies:
 
 - **Persistence:**
   - **Location:** `src/infrastructure/persistence/drizzle/`
-  - **Schema:** Database models in `schema/user.schema.ts`
+  - **Schema:** Database models in `schema/user.schema.ts`, `schema/organization.schema.ts`
   - **Mappers:** Convert between database schemas and domain entities
   - **Repositories:** Concrete implementations of domain repository interfaces
 - **Auth Services:**
   - **BcryptService:** Password hashing (salt rounds: 10)
   - **JwtStrategy:** Token validation using Passport
+- **Storage:**
+  - **S3Service:** AWS S3 file storage
 
 ### Interface Layer (`src/interface/http/`)
 
@@ -118,17 +120,23 @@ Exposes application functionality via HTTP:
 
 **User Entity:**
 - UUID-based IDs
-- Fields: name, lastName, email, phoneNumber, password, isActive
+- Fields: name, lastName, email, phoneNumber, password, isActive, organizationId
 - Roles: `Role[]` enum (ADMIN, USER, SUPER_USER)
 - Soft delete support via `deleted` boolean field
 - Business methods: `hasRole()`, `isAdmin()`, `isSuperUser()`
 
+**Organization Entity:**
+- UUID-based IDs
+- Fields: name, email, phone, address, isActive
+- Multi-tenant root entity
+- Soft delete support via `deleted` boolean field
+
 ### API Configuration
 
-- **Global prefix:** `/api`
+- **Global prefix:** `/api/v1`
 - **Port:** Configured via `process.env.PORT`
 - **Validation:** Global ValidationPipe with `whitelist: true` and `forbidNonWhitelisted: true`
-- **Documentation:** Swagger UI at `/api` endpoint
+- **Documentation:** Swagger UI at `/api/v1/swagger` endpoint
 - **Static files:** Served from `public/` directory
 
 ### Environment Variables
@@ -138,6 +146,7 @@ Required in `.env`:
 - `PORT` - Application port (default: 3000)
 - `HOST_API` - Base API URL for references
 - `JWT_SECRET` - Secret for JWT signing
+- `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET` - S3 storage (optional)
 
 ## Key Implementation Notes
 
@@ -178,10 +187,15 @@ Required in `.env`:
 
 6. **Database Seeding:**
    - Implemented as `SeedUsersUseCase` in application layer
-   - Endpoint: `GET /api/seed` (use with caution in production)
-   - Deletes all users and recreates from seed data
+   - Endpoint: `GET /api/v1/seed` (use with caution in production)
+   - Deletes all users and organizations, then recreates from seed data
 
 7. **Error Handling:**
    - Use cases handle database errors (e.g., unique constraint violations)
    - Domain exceptions in `src/domain/common/exceptions/`
-   - Postgres error code `23505` → `BadRequestException`
+   - Postgres error code `23505` -> `BadRequestException`
+
+8. **Multi-tenant Support:**
+   - All entities belong to an Organization
+   - Users have `organizationId` field
+   - Data should be scoped by organizationId in queries

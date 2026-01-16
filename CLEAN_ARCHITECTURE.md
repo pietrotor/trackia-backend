@@ -1,23 +1,29 @@
-# Clean Architecture Lite - Guía de Implementación
+# Clean Architecture Lite - Guia de Implementacion
 
-Este proyecto ha sido migrado exitosamente a **Clean Architecture Lite** sin usar CQRS ni eventos, manteniendo la simplicidad pero con una clara separación de responsabilidades.
+Este proyecto implementa **Clean Architecture Lite** sin CQRS ni eventos, manteniendo la simplicidad pero con una clara separacion de responsabilidades.
 
-## 📁 Estructura de Capas
+## Estructura de Capas
 
 ```
 src/
-├── domain/                    # Capa de Dominio (núcleo puro)
+├── domain/                    # Capa de Dominio (nucleo puro)
 │   ├── user/
-│   │   ├── entities/         # Entidades de negocio con lógica
+│   │   ├── entities/         # Entidades de negocio con logica
 │   │   ├── repositories/     # Interfaces (contratos/puertos)
 │   │   └── value-objects/    # Enums, tipos y objetos de valor
+│   ├── organization/
+│   │   ├── entities/
+│   │   └── repositories/
 │   └── common/
 │       └── exceptions/       # Excepciones de dominio
 │
-├── application/              # Capa de Aplicación (casos de uso)
+├── application/              # Capa de Aplicacion (casos de uso)
 │   ├── user/
-│   │   ├── use-cases/       # Lógica de aplicación
+│   │   ├── use-cases/       # Logica de aplicacion
 │   │   └── dto/             # DTOs de entrada/salida
+│   ├── organization/
+│   │   ├── use-cases/
+│   │   └── dto/
 │   └── common/
 │       └── dto/             # DTOs compartidos
 │
@@ -25,46 +31,49 @@ src/
 │   ├── persistence/
 │   │   ├── drizzle/
 │   │   │   ├── schema/      # Schemas de base de datos
-│   │   │   ├── mappers/     # Conversión Schema ↔ Entity
+│   │   │   ├── mappers/     # Conversion Schema <-> Entity
 │   │   │   └── drizzle.service.ts
 │   │   └── repositories/    # Implementaciones de repositorios
 │   ├── auth/
-│   │   ├── bcrypt/          # Servicio de encriptación
+│   │   ├── bcrypt/          # Servicio de encriptacion
 │   │   └── jwt/             # Estrategia JWT y payload
+│   ├── storage/
+│   │   └── s3/              # Servicio de almacenamiento S3
 │   └── config/
 │
 └── interface/                # Capa de Interfaz (controllers)
     └── http/
-        ├── auth/
-        │   ├── auth.controller.ts
-        │   ├── auth.module.ts
-        │   ├── guards/      # Guards de autenticación
+        ├── users/
+        │   ├── users.controller.ts
+        │   ├── users.module.ts
+        │   ├── guards/      # Guards de autenticacion
         │   └── decorators/  # Decoradores personalizados
+        ├── organizations/
         └── seed/
 ```
 
-## 🎯 Regla de Dependencia
+## Regla de Dependencia
 
 ```
-Interface → Application → Domain
-       ↘  Infrastructure ↗
+Interface -> Application -> Domain
+       \  Infrastructure /
 ```
 
-- **Domain**: No depende de nadie (núcleo puro)
+- **Domain**: No depende de nadie (nucleo puro)
 - **Application**: Solo depende de Domain
 - **Infrastructure**: Implementa contratos de Domain
 - **Interface**: Coordina todo usando Application
 
-## 🔗 Path Aliases (Importaciones Limpias)
+## Path Aliases (Importaciones Limpias)
 
 El proyecto usa **path aliases** de TypeScript para evitar importaciones relativas largas:
 
 ```typescript
-// ❌ Antes (confuso y difícil de mantener)
+// Antes (confuso y dificil de mantener)
 import { User } from '../../../../domain/user/entities/user.entity';
 import { UserRepository } from '../../../domain/user/repositories/user.repository';
 
-// ✅ Ahora (limpio y claro)
+// Ahora (limpio y claro)
 import { User } from '@domain/user/entities/user.entity';
 import { UserRepository } from '@domain/user/repositories/user.repository';
 ```
@@ -81,7 +90,7 @@ import { UserRepository } from '@domain/user/repositories/user.repository';
 ### Ejemplos de Uso
 
 ```typescript
-// En Infrastructure (implementación de repositorio)
+// En Infrastructure (implementacion de repositorio)
 import { User } from '@domain/user/entities/user.entity';
 import { UserRepository } from '@domain/user/repositories/user.repository';
 
@@ -96,13 +105,11 @@ import { User } from '@domain/user/entities/user.entity';
 import { Role } from '@domain/user/value-objects/role.vo';
 ```
 
-**Nota**: Los path aliases solo funcionan dentro de cada capa. Para archivos en la misma carpeta o subcarpetas cercanas, usa importaciones relativas normales (`./` o `../`).
-
-## 🧱 Capas Explicadas
+## Capas Explicadas
 
 ### 1. Domain Layer (Dominio)
 
-**Responsabilidad**: Contiene la lógica de negocio pura y las reglas del dominio.
+**Responsabilidad**: Contiene la logica de negocio pura y las reglas del dominio.
 
 #### Entidades (`entities/`)
 ```typescript
@@ -111,10 +118,10 @@ export class User {
   constructor(
     public readonly id: string,
     public readonly name: string,
-    // ...más campos
+    // ...mas campos
   ) {}
 
-  // Métodos de lógica de negocio
+  // Metodos de logica de negocio
   hasRole(role: Role): boolean {
     return this.roles.includes(role);
   }
@@ -131,10 +138,10 @@ export class User {
 export interface UserRepository {
   create(user: CreateUserData): Promise<User>;
   findByEmail(email: string): Promise<User | null>;
-  // ...más métodos
+  // ...mas metodos
 }
 
-export const USER_REPOSITORY = 'UserRepository'; // Token de inyección
+export const USER_REPOSITORY = 'UserRepository'; // Token de inyeccion
 ```
 
 #### Value Objects (`value-objects/`)
@@ -143,12 +150,13 @@ export const USER_REPOSITORY = 'UserRepository'; // Token de inyección
 export enum Role {
   ADMIN = 'ADMIN',
   USER = 'USER',
+  SUPER_USER = 'SUPER_USER',
 }
 ```
 
-### 2. Application Layer (Aplicación)
+### 2. Application Layer (Aplicacion)
 
-**Responsabilidad**: Coordina la lógica de aplicación (casos de uso).
+**Responsabilidad**: Coordina la logica de aplicacion (casos de uso).
 
 #### Use Cases (`use-cases/`)
 ```typescript
@@ -163,7 +171,7 @@ export class CreateUserUseCase {
   ) {}
 
   async execute(dto: CreateUserDto) {
-    // Lógica del caso de uso
+    // Logica del caso de uso
     const hashedPassword = this.bcryptService.hashSync(dto.password);
     const user = await this.userRepository.create({...});
     return { ...user, token: this.jwtService.sign({...}) };
@@ -179,13 +187,13 @@ export class CreateUserDto {
   @IsEmail()
   email: string;
 
-  // ...más validaciones
+  // ...mas validaciones
 }
 ```
 
 ### 3. Infrastructure Layer (Infraestructura)
 
-**Responsabilidad**: Implementa los contratos del dominio con tecnologías específicas.
+**Responsabilidad**: Implementa los contratos del dominio con tecnologias especificas.
 
 #### Mappers (`mappers/`)
 ```typescript
@@ -229,11 +237,11 @@ export class DrizzleUserRepository implements UserRepository {
 
 ### 4. Interface Layer (Interfaz)
 
-**Responsabilidad**: Expone la funcionalidad a través de HTTP (controllers).
+**Responsabilidad**: Expone la funcionalidad a traves de HTTP (controllers).
 
 #### Controllers (`controllers/`)
 ```typescript
-// src/interface/http/auth/auth.controller.ts
+// src/interface/http/users/users.controller.ts
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -248,12 +256,12 @@ export class AuthController {
 }
 ```
 
-## 🔌 Inyección de Dependencias
+## Inyeccion de Dependencias
 
-La inyección de dependencias se configura en los módulos de NestJS:
+La inyeccion de dependencias se configura en los modulos de NestJS:
 
 ```typescript
-// src/interface/http/auth/auth.module.ts
+// src/interface/http/users/users.module.ts
 @Module({
   imports: [DrizzleModule, JwtModule, PassportModule],
   controllers: [AuthController],
@@ -269,158 +277,161 @@ La inyección de dependencias se configura en los módulos de NestJS:
     // Repository Implementation (DI)
     {
       provide: USER_REPOSITORY,      // Token del dominio
-      useClass: DrizzleUserRepository, // Implementación de infrastructure
+      useClass: DrizzleUserRepository, // Implementacion de infrastructure
     },
   ],
-  exports: [USER_REPOSITORY], // Para otros módulos
+  exports: [USER_REPOSITORY], // Para otros modulos
 })
-export class AuthModule {}
+export class UsersModule {}
 ```
 
-## 📝 Cómo Agregar una Nueva Funcionalidad
+## Como Agregar una Nueva Funcionalidad
 
-### Ejemplo: Agregar "Orders"
+### Ejemplo: Agregar "Products"
 
 #### 1. **Domain Layer**
 ```bash
-mkdir -p src/domain/order/{entities,repositories,value-objects}
+mkdir -p src/domain/product/{entities,repositories,value-objects}
 ```
 
 ```typescript
-// src/domain/order/entities/order.entity.ts
-export class Order {
+// src/domain/product/entities/product.entity.ts
+export class Product {
   constructor(
     public readonly id: string,
-    public readonly userId: string,
-    public readonly total: number,
-    public readonly status: OrderStatus,
+    public readonly organizationId: string,
+    public readonly name: string,
+    public readonly price: number,
   ) {}
 
-  canBeCancelled(): boolean {
-    return this.status === OrderStatus.PENDING;
+  isExpensive(): boolean {
+    return this.price > 1000;
   }
 }
 
-// src/domain/order/repositories/order.repository.ts
-export interface OrderRepository {
-  create(data: CreateOrderData): Promise<Order>;
-  findById(id: string): Promise<Order | null>;
-  findByUserId(userId: string): Promise<Order[]>;
+// src/domain/product/repositories/product.repository.ts
+export interface ProductRepository {
+  create(data: CreateProductData): Promise<Product>;
+  findById(id: string): Promise<Product | null>;
+  findByOrganizationId(organizationId: string): Promise<Product[]>;
 }
 
-export const ORDER_REPOSITORY = 'OrderRepository';
+export const PRODUCT_REPOSITORY = 'ProductRepository';
 ```
 
 #### 2. **Infrastructure Layer**
 ```typescript
-// src/infrastructure/persistence/drizzle/schema/order.schema.ts
-export const orders = pgTable('Order', {
+// src/infrastructure/persistence/drizzle/schema/product.schema.ts
+export const products = pgTable('product', {
   id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('userId').notNull(),
-  total: decimal('total', { precision: 10, scale: 2 }).notNull(),
-  status: varchar('status', { length: 50 }).notNull(),
-  createdAt: timestamp('createdAt').notNull().defaultNow(),
+  organizationId: uuid('organization_id').notNull(),
+  name: varchar('name', { length: 255 }).notNull(),
+  price: doublePrecision('price').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
 });
 
-// src/infrastructure/persistence/drizzle/mappers/order.mapper.ts
-export class OrderMapper {
-  static toDomain(schema: OrderSchema): Order {
-    return new Order(
+// src/infrastructure/persistence/drizzle/mappers/product.mapper.ts
+export class ProductMapper {
+  static toDomain(schema: ProductSchema): Product {
+    return new Product(
       schema.id,
-      schema.userId,
-      parseFloat(schema.total),
-      schema.status as OrderStatus,
+      schema.organizationId,
+      schema.name,
+      schema.price,
     );
   }
 }
 
-// src/infrastructure/persistence/repositories/order.repository.impl.ts
+// src/infrastructure/persistence/repositories/product.repository.impl.ts
 @Injectable()
-export class DrizzleOrderRepository implements OrderRepository {
+export class DrizzleProductRepository implements ProductRepository {
   constructor(private readonly drizzle: DrizzleService) {}
 
-  async create(data: CreateOrderData): Promise<Order> {
+  async create(data: CreateProductData): Promise<Product> {
     const [created] = await this.drizzle.db
-      .insert(orders)
+      .insert(products)
       .values(data)
       .returning();
-    return OrderMapper.toDomain(created);
+    return ProductMapper.toDomain(created);
   }
 }
 ```
 
 #### 3. **Application Layer**
 ```typescript
-// src/application/order/use-cases/create-order.use-case.ts
+// src/application/product/use-cases/create-product.use-case.ts
 @Injectable()
-export class CreateOrderUseCase {
+export class CreateProductUseCase {
   constructor(
-    @Inject(ORDER_REPOSITORY)
-    private readonly orderRepository: OrderRepository,
+    @Inject(PRODUCT_REPOSITORY)
+    private readonly productRepository: ProductRepository,
   ) {}
 
-  async execute(dto: CreateOrderDto) {
-    const order = await this.orderRepository.create({
-      userId: dto.userId,
-      total: dto.total,
-      status: OrderStatus.PENDING,
+  async execute(dto: CreateProductDto) {
+    const product = await this.productRepository.create({
+      organizationId: dto.organizationId,
+      name: dto.name,
+      price: dto.price,
     });
-    return order;
+    return product;
   }
 }
 
-// src/application/order/dto/create-order.dto.ts
-export class CreateOrderDto {
+// src/application/product/dto/create-product.dto.ts
+export class CreateProductDto {
   @IsUUID()
-  userId: string;
+  organizationId: string;
+
+  @IsString()
+  name: string;
 
   @IsNumber()
   @Min(0)
-  total: number;
+  price: number;
 }
 ```
 
 #### 4. **Interface Layer**
 ```typescript
-// src/interface/http/order/order.controller.ts
-@Controller('orders')
-export class OrderController {
+// src/interface/http/products/products.controller.ts
+@Controller('products')
+export class ProductsController {
   constructor(
-    private readonly createOrderUseCase: CreateOrderUseCase,
+    private readonly createProductUseCase: CreateProductUseCase,
   ) {}
 
   @Post()
   @Auth()
-  createOrder(@Body() dto: CreateOrderDto) {
-    return this.createOrderUseCase.execute(dto);
+  createProduct(@Body() dto: CreateProductDto) {
+    return this.createProductUseCase.execute(dto);
   }
 }
 
-// src/interface/http/order/order.module.ts
+// src/interface/http/products/products.module.ts
 @Module({
-  imports: [AuthModule],
-  controllers: [OrderController],
+  imports: [DrizzleModule],
+  controllers: [ProductsController],
   providers: [
-    CreateOrderUseCase,
+    CreateProductUseCase,
     {
-      provide: ORDER_REPOSITORY,
-      useClass: DrizzleOrderRepository,
+      provide: PRODUCT_REPOSITORY,
+      useClass: DrizzleProductRepository,
     },
   ],
 })
-export class OrderModule {}
+export class ProductsModule {}
 ```
 
-## ✅ Ventajas de Esta Arquitectura
+## Ventajas de Esta Arquitectura
 
 1. **Testeable**: Mockear repositorios es trivial
-2. **Mantenible**: Cada capa tiene responsabilidad única
-3. **Escalable**: Fácil agregar nuevos casos de uso
-4. **Agnóstico**: Cambiar Drizzle por TypeORM solo afecta infrastructure
+2. **Mantenible**: Cada capa tiene responsabilidad unica
+3. **Escalable**: Facil agregar nuevos casos de uso
+4. **Agnostico**: Cambiar Drizzle por TypeORM solo afecta infrastructure
 5. **MVP-friendly**: Sin CQRS, eventos ni complejidad extra
-6. **Separación clara**: Lógica de negocio independiente de frameworks
+6. **Separacion clara**: Logica de negocio independiente de frameworks
 
-## 🧪 Testing
+## Testing
 
 ### Unit Tests (Use Cases)
 ```typescript
@@ -454,15 +465,15 @@ describe('AuthController (e2e)', () => {
 });
 ```
 
-## 🚀 Próximos Pasos
+## Proximos Pasos
 
-1. **Agregar más módulos** siguiendo el mismo patrón (Orders, Products, etc.)
+1. **Agregar mas modulos** siguiendo el mismo patron
 2. **Implementar testing** para use cases y controllers
 3. **Agregar validaciones** de dominio en las entidades
 4. **Documentar APIs** con Swagger
 5. **Implementar logging** y monitoring
 
-## 📚 Recursos
+## Recursos
 
 - [Clean Architecture (Uncle Bob)](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html)
 - [NestJS Documentation](https://docs.nestjs.com/)
@@ -470,4 +481,4 @@ describe('AuthController (e2e)', () => {
 
 ---
 
-**Nota**: Esta arquitectura está diseñada para ser simple pero escalable. No uses CQRS ni eventos a menos que realmente los necesites. Mantén el MVP simple y evoluciona cuando sea necesario.
+**Nota**: Esta arquitectura esta disenada para ser simple pero escalable. No uses CQRS ni eventos a menos que realmente los necesites. Manten el MVP simple y evoluciona cuando sea necesario.

@@ -12,9 +12,6 @@ import { LoggerModule } from './infrastructure/logger/logger.module';
 import { UsersModule } from './interface/http/users/users.module';
 import { SeedModule } from './interface/http/seed/seed.module';
 import { OrganizationsModule } from './interface/http/organizations/organizations.module';
-import { PropertiesModule } from './interface/http/properties/properties.module';
-import { TenantsModule } from './interface/http/tenants/tenants.module';
-import { UnitsModule } from './interface/http/units/units.module';
 
 @Module({
   imports: [
@@ -32,9 +29,6 @@ import { UnitsModule } from './interface/http/units/units.module';
     UsersModule,
     SeedModule,
     OrganizationsModule,
-    PropertiesModule,
-    TenantsModule,
-    UnitsModule,
   ],
 })
 export class AppModule {}

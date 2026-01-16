@@ -1,24 +1,44 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="200" alt="Nest Logo" /></a>
-</p>
+# Trackio Backend
 
-# Base API
+REST API built with NestJS and PostgreSQL using Drizzle ORM. Includes JWT authentication with Role-Based Access Control (RBAC) and multi-tenant support.
 
-REST API built with NestJS and PostgreSQL using Drizzle ORM. Includes JWT authentication with Role-Based Access Control (RBAC).
+## Quick Start
 
-## 🚀 Installation and Setup
+```bash
+# 1. Install dependencies
+pnpm install
+
+# 2. Setup environment
+cp .env.template .env
+# Edit .env with your values
+
+# 3. Start database
+docker-compose up -d
+
+# 4. Run migrations
+pnpm db:generate
+pnpm db:migrate
+
+# 5. Start dev server
+pnpm dev
+
+# 6. (Optional) Seed initial data
+# GET http://localhost:3000/api/v1/seed
+```
+
+## Installation and Setup
 
 ### 1. Clone the project
 
 ```bash
 git clone <repository-url>
-cd nestjs-postgresql-base-project
+cd trackio-backend
 ```
 
 ### 2. Install dependencies
 
 ```bash
-yarn install
+pnpm install
 ```
 
 ### 3. Configure environment variables
@@ -27,19 +47,22 @@ yarn install
 cp .env.template .env
 ```
 
-Edit the `.env` file with your database credentials:
+Edit the `.env` file with your values:
 
 ```env
-DB_PASSWORD=MySecr3tPassWord@as2
-DB_NAME=TesloDB
+# Database
 DB_HOST=localhost
 DB_PORT=5432
 DB_USERNAME=postgres
+DB_PASSWORD=your_secure_password
+DB_NAME=trackio_dev
 
+# Application
 PORT=3000
-HOST_API=http://localhost:3000/api
+HOST_API=http://localhost:3000/api/v1
 
-JWT_SECRET=Est3EsMISE3Dsecreto32s
+# Authentication
+JWT_SECRET=your_jwt_secret_min_32_chars
 ```
 
 ### 4. Start the database
@@ -48,89 +71,121 @@ JWT_SECRET=Est3EsMISE3Dsecreto32s
 docker-compose up -d
 ```
 
-### 5. Generate and run Drizzle migrations
+> **Note:** The database will be created automatically with the name specified in `DB_NAME`.
+
+To check if PostgreSQL is ready:
 
 ```bash
-npm run db:generate
-npm run db:migrate
+docker-compose ps
+# Should show "healthy" status
+```
+
+### 5. Generate and run migrations
+
+```bash
+pnpm db:generate
+pnpm db:migrate
 ```
 
 ### 6. Start the development server
 
 ```bash
-yarn start:dev
+pnpm dev
 ```
 
-### 7. Run the initial data seed
-
-Access the following URL in your browser or using an HTTP client:
+### 7. (Optional) Run the initial data seed
 
 ```
-GET http://localhost:3000/api/seed
+GET http://localhost:3000/api/v1/seed
 ```
 
-## 📚 API Documentation
+## API Documentation
 
-Once the server is running, access the Swagger documentation at:
+Swagger UI available at:
 
 ```
-http://localhost:3000/api
+http://localhost:3000/api/v1/swagger
 ```
 
-## 🛠️ Available Scripts
+## Available Scripts
 
 ### Development
 
 ```bash
-yarn start:dev          # Start server with hot reload
-yarn start:debug        # Start in debug mode
+pnpm dev               # Start server with hot reload
+pnpm start:debug       # Start in debug mode
 ```
 
 ### Production
 
 ```bash
-yarn build              # Build project
-yarn start:prod         # Start in production
+pnpm build             # Build project
+pnpm start:prod        # Start in production
 ```
 
 ### Database
 
 ```bash
-npm run db:generate     # Generate Drizzle migrations
-npm run db:migrate      # Run migrations
-npm run db:studio       # Open Drizzle Studio (visual UI)
+pnpm db:generate       # Generate Drizzle migrations
+pnpm db:migrate        # Run migrations
+pnpm db:push           # Push schema changes (dev only)
+pnpm db:studio         # Open Drizzle Studio (visual UI)
 ```
 
 ### Testing
 
 ```bash
-yarn test               # Run unit tests
-yarn test:watch         # Run tests in watch mode
-yarn test:cov           # Run tests with coverage
-yarn test:e2e           # Run end-to-end tests
+pnpm test              # Run unit tests
+pnpm test:watch        # Run tests in watch mode
+pnpm test:cov          # Run tests with coverage
+pnpm test:e2e          # Run end-to-end tests
 ```
 
 ### Code Quality
 
 ```bash
-yarn lint               # ESLint with auto-fix
-yarn format             # Format with Prettier
+pnpm lint              # ESLint with auto-fix
+pnpm format            # Format with Prettier
 ```
 
-## 🔐 Authentication
+## Docker Commands
 
-The project includes JWT authentication with the following endpoints:
+```bash
+# Start database
+docker-compose up -d
 
-- `POST /api/auth/register` - Register new user
-- `POST /api/auth/login` - Login
-- `GET /api/auth/check-status` - Check authentication status
+# Stop database
+docker-compose down
 
-## 👥 User Roles
+# View logs
+docker-compose logs -f db
+
+# Reset database (removes all data)
+docker-compose down -v
+docker-compose up -d
+```
+
+## Authentication
+
+JWT authentication endpoints:
+
+- `POST /api/v1/auth/register` - Register new user
+- `POST /api/v1/auth/login` - Login
+- `GET /api/v1/auth/check-status` - Check authentication status
+
+## User Roles
 
 - **ADMIN** - Full system access
 - **USER** - Limited access
+- **SUPER_USER** - Super admin access
 
-## 🗄️ Tech Stack
+## Multi-tenant Architecture
+
+- Each **Organization** is an isolated tenant
+- **Users** belong to an organization
+- All data is scoped by `organizationId`
+
+## Tech Stack
 
 - **Framework:** NestJS
 - **Database:** PostgreSQL
@@ -138,3 +193,17 @@ The project includes JWT authentication with the following endpoints:
 - **Authentication:** JWT + Passport
 - **Validation:** class-validator + class-transformer
 - **Documentation:** Swagger/OpenAPI
+- **Storage:** AWS S3
+- **Logging:** Winston
+
+## Project Structure
+
+```
+src/
+├── domain/          # Business logic (entities, repositories interfaces)
+├── application/     # Use cases and DTOs
+├── infrastructure/  # Database, auth, storage implementations
+└── interface/       # HTTP controllers
+```
+
+See [CLEAN_ARCHITECTURE.md](./CLEAN_ARCHITECTURE.md) for detailed documentation.
